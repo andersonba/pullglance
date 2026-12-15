@@ -6,6 +6,8 @@ publishes it as the release notes.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-15
+
 ### Changed
 - On a single commit or a range of commits of a pull request (the commit picker above the diff), the Review Desk's **Skip**, file pill and **Undo** collapse files on the page instead of marking them viewed, and the bar counts them as collapsed. GitHub has no Viewed there: viewed belongs to the file at the pull request's head, which a commit's diff is not. Nothing is saved, to GitHub or to the app.
 

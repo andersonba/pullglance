@@ -3,8 +3,8 @@
 #   brew install --cask andersonba/pullglance/pullglance
 # `version` and `sha256` are written by Scripts/release.sh from the zip it uploads to the release.
 cask "pullglance" do
-  version "0.7.0"
-  sha256 "d765efe5d3180f9d20fb3e8ce2c319a59bf6f3594d3cb0744331018083f1dceb"
+  version "0.7.1"
+  sha256 "d28da98c18e317d762675a3c21379c36f1601809053736b1b965183f654ca1b9"
 
   url "https://github.com/andersonba/pullglance/releases/download/v#{version}/Pullglance.zip"
   name "Pullglance"
