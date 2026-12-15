@@ -374,6 +374,12 @@
 "GitHub asked to wait" = "GitHub asked to wait";
 "%lld unmarked" = "%lld unmarked";
 "%lld unmarked · %lld not saved" = "%lld unmarked · %lld not saved";
+"%lld collapsed" = "%lld collapsed";
+"%lld collapsed · %lld not on the page" = "%lld collapsed · %lld not on the page";
+"%lld expanded" = "%lld expanded";
+"%lld expanded · %lld not on the page" = "%lld expanded · %lld not on the page";
+"%lld of %lld collapsed" = "%lld of %lld collapsed";
+"GitHub marks files viewed only on the whole diff. On a commit, Skip collapses the files on the page and saves nothing." = "GitHub marks files viewed only on the whole diff. On a commit, Skip collapses the files on the page and saves nothing.";
 "Loading files…" = "Loading files…";
 "Skip · %lld" = "Skip · %lld";
 "Skipping…" = "Skipping…";

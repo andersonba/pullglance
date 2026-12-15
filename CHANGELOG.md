@@ -6,6 +6,14 @@ publishes it as the release notes.
 
 ## [Unreleased]
 
+### Changed
+- On a single commit or a range of commits of a pull request (the commit picker above the diff), the Review Desk's **Skip**, file pill and **Undo** collapse files on the page instead of marking them viewed, and the bar counts them as collapsed. GitHub has no Viewed there: viewed belongs to the file at the pull request's head, which a commit's diff is not. Nothing is saved, to GitHub or to the app.
+
+### Fixed
+- **Skip** on a commit of a pull request no longer marks files viewed on the whole pull request without changing the page, and no longer offers the files viewed already. It also counted the pull request's files rather than the commit's, so it could mark files that were not on the page.
+- Going from a commit to the whole diff, or back, without reloading keeps the Review Desk's counts and its Skip button with the page on screen. They used to stay with the view first loaded.
+- Stepping to a review thread inside a collapsed file says so again; GitHub's renamed classes had hidden it.
+
 ## [0.7.0] - 2026-11-18
 
 ### Added

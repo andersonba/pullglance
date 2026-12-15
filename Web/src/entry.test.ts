@@ -1,5 +1,6 @@
 import { install as installScript } from './entry'
-import { mountComparePage, mountFilesPage, digestOf } from './test-fixtures'
+import { createGitHubAdapter } from '@/hosts/github/adapter'
+import { mountComparePage, mountFilesPage, digestOf, isFolded } from './test-fixtures'
 import { DEFAULT_SETTINGS } from '@/features/tests/settings'
 import { storage } from '#imports'
 import { HIDE_ATTR, VIEWED_ATTR } from '@/features/tree/hide-viewed'
@@ -305,6 +306,19 @@ describe('review script API', () => {
     expect(events.some((e) => e.name === 'context')).toBe(true)
   })
 
+  it("on a commit view: says so, counts the commit's files and folds the tests on the page, saving nothing", async () => {
+    mountFilesPage({ files: [{ path: 'a.test.ts' }, { path: 'b.test.ts', viewed: true }, { path: 'c.ts' }], range: 'c0ffee' })
+    const calls: string[] = []
+    const api = install({ post: () => {}, adapter: createGitHubAdapter({ fetchImpl: async (u) => { calls.push(u); return new Response('{}') } }) })
+    api.setSettings({})
+    expect(api.context().kind).toBe('range')
+    expect(await api.counts(null)).toMatchObject({ total: 3, viewed: 1, matching: 1 })
+    expect((await api.mark(null)).marked).toBe(1)
+    expect(isFolded('a.test.ts')).toBe(true)
+    expect(await api.counts(null)).toMatchObject({ viewed: 2, matching: 0 })
+    expect(calls).toEqual([])
+  })
+
   it('tells the app whether it has settings yet, so a fresh document gets them again', async () => {
     mountComparePage({ files: [{ path: 'a.test.ts' }] })
     const events: Event[] = []
@@ -515,7 +529,7 @@ describe('review script API', () => {
     const box = document.getElementById(`diff-${digestOf('b.ts')}`)!
     page.scrollTo(0)
     expect(await api.stepAmong(['b.ts'], 1)).toEqual({ moved: true, collapsed: true })
-    expect(box.querySelector('.diff-file-header.collapsed')).not.toBeNull()                // still folded
+    expect(isFolded('b.ts')).toBe(true)                                                     // still folded
     expect(box.querySelector('button[aria-pressed]')!.getAttribute('aria-pressed')).toBe('true')   // still viewed
     await wait(300)
   })

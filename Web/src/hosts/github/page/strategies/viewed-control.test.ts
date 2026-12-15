@@ -1,5 +1,6 @@
 import { viewedControlAria } from './viewed-control/aria'
 import { viewedControlCssModule } from './viewed-control/css-module'
+import { viewedControlReactCollapse } from './viewed-control/react-collapse'
 import { fileHeaderAriaLink } from './file-header/aria-link'
 import { digestOf, mountFilesPage } from '@@/tests/fixtures/github/build'
 
@@ -42,5 +43,30 @@ describe('viewed-control/css-module', () => {
 
   it('prioridade menor que a aria', () => {
     expect(viewedControlCssModule.priority).toBeLessThan(viewedControlAria.priority)
+  })
+})
+
+describe('viewed-control/react-collapse', () => {
+  it('only on a commit or range view: on the whole diff collapsing is not viewing', () => {
+    mountFilesPage({ files: [{ path: 'a.ts' }], range: 'c0ffee' })
+    expect(viewedControlReactCollapse.probe(document)).toBe(true)
+    mountFilesPage({ files: [{ path: 'a.ts' }] })
+    expect(viewedControlReactCollapse.probe(document)).toBe(false)
+  })
+
+  it('collapsed is viewed, and the chevron toggles it', () => {
+    mountFilesPage({ files: [{ path: 'a.ts' }, { path: 'b.ts', viewed: true }], range: 'c0ffee' })
+    const loc = viewedControlReactCollapse.create(document)
+    const a = loc.inHeader(headerOf('a.ts'))!
+    expect(a.isViewed()).toBe(false)
+    expect(loc.inHeader(headerOf('b.ts'))!.isViewed()).toBe(true)   // GitHub collapses what is viewed on the pull request
+    a.toggle()
+    expect(a.isViewed()).toBe(true)
+    expect(a.isReady?.()).toBe(true)
+  })
+
+  it('before React owns the page: not ready, a click would be redrawn away', () => {
+    mountFilesPage({ files: [{ path: 'a.ts' }], range: 'c0ffee', hydrated: false })
+    expect(viewedControlReactCollapse.create(document).inHeader(headerOf('a.ts'))!.isReady?.()).toBe(false)
   })
 })

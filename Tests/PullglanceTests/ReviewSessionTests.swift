@@ -290,6 +290,31 @@ final class FakeScripting: ReviewScripting {
         #expect(secondScripting.calls.filter { $0.function == "mark" }.count == 1)
     }
 
+    /// A commit or range view: marking folds files on the page and saves nothing, so it is never automatic
+    /// (auto-mark is once per pull request, and would be spent there), and what is left is the page's count.
+    @Test func aCommitViewIsNeverAutoMarkedAndCountsFromThePage() async {
+        let gh = FakeGH()
+        let store = PRStore(client: gh, defaults: testDefaults(), now: { Date() })
+        let scripting = FakeScripting()
+        scripting.results["counts"] = .success(["total": 4, "viewed": 1, "matching": 2, "partial": false, "perRule": ["js-unit": 2]])
+        scripting.results["mark"] = .success(["marked": 2, "failed": 0, "canUndo": true])
+        await gh.setPullRequestFiles([.success(filesEnvelope(total: 10, viewed: Array(repeating: false, count: 10), next: nil))])
+        let settings = ReviewSettingsStore(defaults: testDefaults())
+        settings.settings.autoMark = true
+        let s = ReviewSession(store: store, client: gh, scripting: scripting, settings: settings, defaults: testDefaults())
+        s.pageChanged(to: URL(string: "https://github.com/acme/web/pull/7/changes/ad65e27"))
+        await s.settle()
+        #expect(s.page == .pullRequest(repo: "acme/web", number: 7, tab: .range))
+        #expect(s.isRangeView)
+        #expect(scripting.calls.filter { $0.function == "mark" }.isEmpty)
+        #expect(s.unviewedLeft == 3, "the commit's files on the page, not the pull request's")
+        // The whole diff afterwards is still new to auto-mark.
+        s.pageChanged(to: URL(string: "https://github.com/acme/web/pull/7/changes"))
+        await s.settle()
+        #expect(!s.isRangeView)
+        #expect(scripting.calls.filter { $0.function == "mark" }.count == 1)
+    }
+
     @Test func aFailedMergeShowsInTheBarAndSuccessStaysQuiet() async {
         let (s, _, _, _) = await make(mine: [pr7])
         s.pageChanged(to: URL(string: "https://github.com/acme/web/pull/7"))

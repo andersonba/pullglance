@@ -16,12 +16,13 @@ import { viewedControlClassicButton } from './viewed-control/classic-viewed-butt
 import { viewedControlClassicCheckbox } from './viewed-control/classic-checkbox'
 import { viewedControlClassicCollapse } from './viewed-control/classic-collapse'
 import { viewedControlCssModule } from './viewed-control/css-module'
+import { viewedControlReactCollapse } from './viewed-control/react-collapse'
 
 export function defaultRegistry(): StrategyRegistry {
   return {
     fileList: [fileListPageRoute, fileListClassic, fileListRenderedHeaders],
     fileHeader: [fileHeaderAriaLink, fileHeaderClassic],
-    viewedControl: [viewedControlAria, viewedControlClassicCheckbox, viewedControlClassicButton, viewedControlClassicCollapse, viewedControlCssModule],
+    viewedControl: [viewedControlAria, viewedControlClassicCheckbox, viewedControlClassicButton, viewedControlClassicCollapse, viewedControlCssModule, viewedControlReactCollapse],
     toolbarSlot: [toolbarSlotFilesToolbar, toolbarSlotClassicToc, toolbarSlotFloating],
     fileTree: [fileTreePrimer, fileTreeClassic],
     pageReady: [pageReadyReactHydration, pageReadyDocument],

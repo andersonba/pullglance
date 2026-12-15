@@ -23,6 +23,20 @@ export interface FixtureOptions {
    * lost to the redraw.
    */
   hydrated?: boolean
+  /**
+   * A commit or range view of the pull request (`/changes/<range>`), as GitHub renders it: the JSON is a
+   * `pullRequestsChangesWithRangeRoute` whose `selectedRange` ends at the range's last commit, the headers have
+   * no Viewed button, and the files viewed on the pull request come collapsed.
+   */
+  range?: string
+}
+
+/** The live page's classes carry a CSS-module hash (seen 2026-12-14): `diff-file-header__CV6GPS collapsed__6txiiR`. */
+export const COLLAPSED_CLASS = 'collapsed__6txiiR'
+
+/** Whether a file's header is folded on the page, as a test reads it. */
+export function isFolded(path: string, doc: Document = document): boolean {
+  return doc.querySelector(`a[href="#diff-${digestOf(path)}"]`)!.closest('[class*="diff-file-header"]')!.classList.contains(COLLAPSED_CLASS)
 }
 
 export function digestOf(path: string): string {
@@ -47,7 +61,10 @@ function viewedButton(viewed: boolean, variant: FixtureOptions['variant']) {
   })
 }
 
-function embeddedJson(opts: Required<Pick<FixtureOptions, 'files' | 'basePath' | 'headOid' | 'baseOid'>>) {
+/** The last commit of a range in the URL: `a..b` ends at `b`. */
+export const rangeHead = (range: string) => range.split('..').pop()!
+
+function embeddedJson(opts: Required<Pick<FixtureOptions, 'files' | 'basePath' | 'headOid' | 'baseOid'>> & Pick<FixtureOptions, 'range'>) {
   const diffSummaries = opts.files.map((f) => ({
     changeType: 'MODIFIED', isCodeowner: null, isManifestFile: false, isVendored: false, isSymlink: false,
     linesAdded: 1, linesChanged: 1, linesDeleted: 0, markedAsViewed: f.viewed ?? false, markersMap: {},
@@ -57,12 +74,12 @@ function embeddedJson(opts: Required<Pick<FixtureOptions, 'files' | 'basePath' |
   const number = Number(opts.basePath.split('/').pop())
   return {
     payload: {
-      pullRequestsChangesRoute: {
+      [opts.range ? 'pullRequestsChangesWithRangeRoute' : 'pullRequestsChangesRoute']: {
         isSingleFileMode: false,
         diffSummaries,
         diffContents,
         pullRequest: { number, pathName: opts.basePath, comparison: { baseOid: opts.baseOid, headOid: opts.headOid } },
-        comparison: { selectedRange: null },
+        comparison: { selectedRange: opts.range ? { headOid: rangeHead(opts.range), baseOid: 'rangebase' } : null },
         user: { viewedFilesCount: diffSummaries.filter((d) => d.markedAsViewed).length },
         pageLimits: { filesLimit: 3000, filesLimitExceeded: false },
         virtualizeDiffEntries: false,
@@ -85,7 +102,7 @@ export function buildFilesPageHtml(options: FixtureOptions): string {
     .filter((f) => f.rendered !== false)
     .map((f) => {
       const digest = f.digest ?? digestOf(f.path)
-      const header = fill(FILE_HEADER, { digest, path: esc(f.path), viewedButton: viewedButton(f.viewed ?? false, opts.variant), collapsedClass: f.viewed ? ' collapsed' : '', body: f.largeDiff ? LARGE_DIFF_BODY : DIFF_BODY })
+      const header = fill(FILE_HEADER, { digest, path: esc(f.path), viewedButton: opts.range ? '' : viewedButton(f.viewed ?? false, opts.variant), collapsedClass: f.viewed ? ` ${COLLAPSED_CLASS}` : '', body: f.largeDiff ? LARGE_DIFF_BODY : DIFF_BODY })
       return opts.containers ? `<div id="diff-${digest}" class="Diff-module__diff__x">${header}</div>` : header
     })
     .join('\n')
@@ -108,7 +125,7 @@ function installToggleSimulation(doc: Document) {
     if (!toggleEnabled) return
     // O chevron do cabeçalho (primeiro botão) só recolhe/expande, sem mexer no Viewed, como na UI nova.
     const chevron = (ev.target as Element).closest('[data-diff-header-wrapper] .d-flex.flex-shrink-0 > button')
-    if (chevron) { chevron.closest('.diff-file-header')?.classList.toggle('collapsed'); return }
+    if (chevron) { chevron.closest('[class*="diff-file-header"]')?.classList.toggle(COLLAPSED_CLASS); return }
     const btn = (ev.target as Element).closest('button[aria-label="Viewed"], button[aria-label="Not Viewed"], button[class*="MarkAsViewedButton-module__"]')
     if (!btn || btn.hasAttribute('data-ghra-viewed')) return   // o botão injetado pela extensão cuida do próprio estado
     const wasViewed = btn.getAttribute('aria-pressed') === 'true' || btn.className.includes('MarkAsViewedButton-module__viewed__')
@@ -121,7 +138,7 @@ function installToggleSimulation(doc: Document) {
 export function mountFilesPage(options: FixtureOptions): Document {
   const html = buildFilesPageHtml(options)
   const basePath = options.basePath ?? '/acme/web/pull/42'
-  ;(window as any).happyDOM.setURL(`https://github.com${basePath}/files`)
+  ;(window as any).happyDOM.setURL(`https://github.com${basePath}/${options.range ? `changes/${options.range}` : 'files'}`)
   document.documentElement.innerHTML = html.replace(/^<!doctype html><html>/, '').replace(/<\/html>$/, '')
   if (options.hydrated !== false) hydrate(document)
   toggleEnabled = options.simulateToggle !== false

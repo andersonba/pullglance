@@ -5,9 +5,12 @@ import { OperationLock } from '@/core/lock'
 import { DEFAULT_SETTINGS, normalize, rulesFromSettings, type Settings } from '@/features/tests/settings'
 import { createGitHubAdapter, type GitHubAdapter } from '@/hosts/github/adapter'
 import { createTreeSync } from '@/features/tree/hide-viewed'
+import { describeEmbedded } from '@/hosts/github/page/embedded'
+import { fileHeaderIn, isCollapsedHeader } from '@/hosts/github/page/module-class'
 
 /** `ready` is whether this document's script has received the app's settings: a fresh document says no. */
-export interface Context { kind: 'pull' | 'compare' | 'other'; basePath: string; key: string | null; ready: boolean }
+/** `range`: a commit or range view of a pull request, where marking folds files on the page and saves nothing. */
+export interface Context { kind: 'pull' | 'range' | 'compare' | 'other'; basePath: string; key: string | null; ready: boolean }
 /** `matching` follows the rules asked for; `enabled` is always every rule that is on, for the menu's first item. */
 export interface Counts { total: number; viewed: number; matching: number; enabled: number; partial: boolean; perRule: Record<string, number> }
 export interface MarkResult {
@@ -58,7 +61,7 @@ export function install(deps: Deps) {
   let disposed = false
 
   const context = (): Context => {
-    const kind = adapter.pageKind() === 'pull' ? 'pull' : adapter.pageKind() === 'compare' ? 'compare' : 'other'
+    const kind = adapter.pageKind() ?? 'other'
     const ctx = adapter.currentContext()
     return { kind, basePath: ctx?.basePath ?? location.pathname, key: ctx?.key ?? null, ready: settingsReady }
   }
@@ -446,7 +449,7 @@ export function install(deps: Deps) {
   }
 
   /** A folded diff: the new UI marks the header, the classic one the chevron. */
-  const isCollapsed = (box: Element) => box.querySelector('.diff-file-header.collapsed') !== null || box.querySelector('button.js-details-target[aria-expanded="false"]') !== null
+  const isCollapsed = (box: Element) => { const header = fileHeaderIn(box); return (header !== null && isCollapsedHeader(header)) || box.querySelector('button.js-details-target[aria-expanded="false"]') !== null }
 
   /** Marks or unmarks the file under the cursor without moving. */
   async function setCurrentViewed(viewed: boolean): Promise<boolean> {
@@ -564,6 +567,8 @@ export function install(deps: Deps) {
       highlighted: document.querySelector(`.${HIGHLIGHT_CLASS}`) !== null,
       firstBoxChain: chain(first ? boxOf(first.id) : null),
       bodyClasses: Array.from(document.body.classList).slice(0, 10),
+      strategies: (() => { const d = adapter.diagnostics(); return { chosen: d.chosen, probes: d.probes, misses: d.misses } })(),
+      embedded: describeEmbedded(document),
       scrollY: Math.round(window.scrollY), innerHeight: window.innerHeight, documentHeight: document.documentElement.scrollHeight,
     }
   }

@@ -1,5 +1,5 @@
 import type { FileListSource, Strategy } from '../../concepts'
-import { basePathOf } from '../../location'
+import { basePathOf, rangeOf } from '../../location'
 import { routeFor } from '../../route-source'
 
 /** Lista completa a partir da rota do PR: JSON embutido quando é deste PR, senão a cópia buscada da página. */
@@ -20,6 +20,7 @@ export const fileListPageRoute: Strategy<FileListSource> = {
 }
 
 function currentRoute(doc: Document) {
-  const basePath = basePathOf(doc.location?.pathname ?? '')
-  return basePath ? routeFor(doc, basePath) : null
+  const pathname = doc.location?.pathname ?? ''
+  const basePath = basePathOf(pathname)
+  return basePath ? routeFor(doc, basePath, rangeOf(pathname)) : null
 }

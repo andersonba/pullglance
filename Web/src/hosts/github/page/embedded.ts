@@ -11,7 +11,12 @@ export interface EmbeddedRoute {
   summaries: EmbeddedSummary[]
   renderedDigests: Set<string>
   filesLimitExceeded: boolean
+  /** A commit or range view's route (`pullRequestsChangesWithRangeRoute`): its files are the range's, and `headOid` its last commit. */
+  range: boolean
 }
+
+/** The route of the whole diff, and the one of a commit or range view, which has the same shape. */
+const ROUTE_NAMES = ['pullRequestsChangesRoute', 'pullRequestsChangesWithRangeRoute'] as const
 
 export const EMBEDDED_SELECTOR = 'script[type="application/json"][data-target="react-app.embeddedData"]'
 
@@ -34,12 +39,14 @@ export function readEmbeddedRoute(doc: Document): EmbeddedRoute | null {
 }
 
 function parseRoute(text: string): EmbeddedRoute | null {
-  let route: any
+  let payload: any
   try {
-    route = JSON.parse(text)?.payload?.pullRequestsChangesRoute
+    payload = JSON.parse(text)?.payload
   } catch {
     return null
   }
+  const name = ROUTE_NAMES.find((n) => payload?.[n])
+  const route = name ? payload[name] : null
   if (!route || !Array.isArray(route.diffSummaries)) return null
   const pr = route.pullRequest ?? {}
   const basePath: unknown = pr.pathName
@@ -60,6 +67,38 @@ function parseRoute(text: string): EmbeddedRoute | null {
     baseOid: typeof comparison.baseOid === 'string' ? comparison.baseOid : '',
     summaries,
     renderedDigests,
+    filesLimitExceeded: route.pageLimits?.filesLimitExceeded === true,
+    range: name === 'pullRequestsChangesWithRangeRoute',
+  }
+}
+
+/**
+ * The shape of the embedded JSON for the app's capture: keys, counts and whether the selected range is the
+ * pull request's head, never a path or an oid. Tells a GitHub view whose JSON the reader does not take
+ * (a commit view, a new payload) from one that has no JSON at all.
+ */
+export function describeEmbedded(doc: Document): Record<string, unknown> | null {
+  const text = doc.querySelector(EMBEDDED_SELECTOR)?.textContent
+  if (!text) return null
+  let json: any
+  try { json = JSON.parse(text) } catch { return { parsed: false, payloadKeys: [] } }
+  const routeName = ROUTE_NAMES.find((k) => json?.payload?.[k] && typeof json.payload[k] === 'object')
+  if (!routeName) return { parsed: false, payloadKeys: Object.keys(json?.payload ?? {}) }
+  const route = json.payload[routeName]
+  const summaries = Array.isArray(route.diffSummaries) ? route.diffSummaries : null
+  const range = route.comparison?.selectedRange
+  const prHead = route.pullRequest?.comparison?.headOid
+  return {
+    parsed: true,
+    routeName,
+    routeKeys: Object.keys(route),
+    comparisonKeys: Object.keys(route.comparison ?? {}),
+    pullRequestKeys: Object.keys(route.pullRequest ?? {}),
+    summaryKeys: Object.keys(summaries?.[0] ?? {}),
+    summaries: summaries?.length ?? null,
+    markedAsViewed: summaries?.filter((d: any) => d?.markedAsViewed === true).length ?? null,
+    selectedRange: typeof range?.headOid === 'string',
+    rangeIsHead: typeof range?.headOid === 'string' ? range.headOid === prHead : null,
     filesLimitExceeded: route.pageLimits?.filesLimitExceeded === true,
   }
 }

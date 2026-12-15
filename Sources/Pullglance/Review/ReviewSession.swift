@@ -100,7 +100,7 @@ final class ReviewSession {
     var showsFilePill: Bool {
         guard currentFile != nil, !isBarHidden else { return false }
         switch page {
-        case .pullRequest(_, _, let tab): return tab == .files
+        case .pullRequest(_, _, let tab): return tab == .files || tab == .range
         case .compare: return true
         case .other: return false
         }
@@ -108,6 +108,11 @@ final class ReviewSession {
     var isBarHidden: Bool { didSet { defaults.set(isBarHidden, forKey: "reviewBarHidden") } }
 
     var showsBar: Bool { page.showsBar && !isBarHidden }
+    /// A commit or range view of the pull request: marking folds files on the page and saves nothing.
+    var isRangeView: Bool {
+        if case .pullRequest(_, _, .range) = page { return true }
+        return false
+    }
     /// Files matching the current choice, from the page; what the Mark button shows.
     var matchCount: Int { pageCounts?.matching ?? 0 }
 
@@ -431,9 +436,10 @@ final class ReviewSession {
     }
 
     /// Files still unviewed: GitHub's own numbers when the bar has them (the classic page renders files
-    /// progressively, so the page's count can run short), else the page's.
+    /// progressively, so the page's count can run short), else the page's. A commit view has only the
+    /// page's: its files are the commit's, and what is done there is folded, not viewed on GitHub.
     var unviewedLeft: Int? {
-        if let counts = fileCounts { return max(0, counts.total - counts.viewed) }
+        if let counts = fileCounts, !isRangeView { return max(0, counts.total - counts.viewed) }
         return pageCounts.map { max(0, $0.total - $0.viewed) }
     }
 

@@ -1,4 +1,4 @@
-import { clearEmbeddedCache, readEmbeddedRoute } from './embedded'
+import { clearEmbeddedCache, describeEmbedded, readEmbeddedRoute } from './embedded'
 import { digestOf, mountFilesPage, replaceEmbeddedJson } from '@@/tests/fixtures/github/build'
 
 describe('readEmbeddedRoute', () => {
@@ -52,5 +52,24 @@ describe('readEmbeddedRoute', () => {
     expect(readEmbeddedRoute(document)?.headOid).toBe('h333')             // mesmo nó, tamanho diferente
     s.remove()
     expect(readEmbeddedRoute(document)).toBeNull()
+  })
+})
+
+describe('describeEmbedded', () => {
+  it('descreve a forma do JSON sem caminhos nem oids: chaves, contagens e se o intervalo é o head do PR', () => {
+    mountFilesPage({ files: [{ path: 'a.ts', viewed: true }, { path: 'b.ts' }], headOid: 'h-pr' })
+    replaceEmbeddedJson((j) => { j.payload.pullRequestsChangesRoute.comparison.selectedRange = { headOid: 'h-range', baseOid: 'b' } })
+    const d = describeEmbedded(document)!
+    expect(d).toMatchObject({ parsed: true, summaries: 2, markedAsViewed: 1, selectedRange: true, rangeIsHead: false })
+    expect(d.routeKeys).toContain('diffSummaries')
+    expect(JSON.stringify(d)).not.toMatch(/a\.ts|h-pr|h-range/)
+  })
+
+  it('sem script: null; JSON sem a rota: parsed false com as chaves do payload', () => {
+    mountFilesPage({ files: [{ path: 'a.ts' }], variant: 'no-embedded' })
+    expect(describeEmbedded(document)).toBeNull()
+    mountFilesPage({ files: [{ path: 'a.ts' }] })
+    replaceEmbeddedJson(() => ({ payload: { otherRoute: {} } }))
+    expect(describeEmbedded(document)).toEqual({ parsed: false, payloadKeys: ['otherRoute'] })
   })
 })

@@ -7,7 +7,7 @@ const adapters: GitHubAdapter[] = []
 const createGitHubAdapter: typeof createAdapter = (deps) => { const a = createAdapter(deps); adapters.push(a); return a }
 afterEach(() => { for (const a of adapters.splice(0)) a.stopWatching() })
 import { UnsupportedPage } from './page/concepts'
-import { digestOf, mountFilesPage, buildFilesPageHtml, replaceEmbeddedJson } from '@@/tests/fixtures/github/build'
+import { digestOf, isFolded, mountFilesPage, buildFilesPageHtml, replaceEmbeddedJson } from '@@/tests/fixtures/github/build'
 import { mountComparePage } from '@@/tests/fixtures/github/compare'
 import { CompareMemory, type CompareMemoryEntry, type CompareMemoryStore } from './compare-memory'
 
@@ -319,6 +319,50 @@ describe('compare (UI clássica)', () => {
     expect(state.get(digestOf('a.test.ts'))).toBe(true); expect(state.get(digestOf('b.ts'))).toBe(false)
     await expect(a.setViewed(file('ghost.ts', false, false), true)).rejects.toThrow(/not loaded/)
     expect(calls).toEqual([])
+  })
+})
+
+// A commit or range view (`/changes/<sha>`): GitHub has no Viewed there. Marking folds the file on the page,
+// as on a compare; the server never hears of it, since its viewed is the file at the pull request's head.
+describe('commit or range view of a pull request', () => {
+  it("lists the commit's files, viewed = folded; marking folds and unfolds on the page; nothing is fetched or posted", async () => {
+    mountFilesPage({ files: [{ path: 'a.test.ts' }, { path: 'b.test.ts', viewed: true }, { path: 'c.ts' }], headOid: 'h-pr', range: 'c0ffee' })
+    const calls: string[] = []
+    const a = createGitHubAdapter({ fetchImpl: async (u) => { calls.push(u); return okJson() } })
+    expect(a.pageKind()).toBe('range'); expect(a.isFilesPage()).toBe(true)
+    expect(a.currentContext()).toMatchObject({ basePath: '/acme/web/pull/42', headOid: 'c0ffee' })
+    const l = await a.listFiles()
+    expect(l.completeness).toBe('full')
+    expect(l.files).toEqual([file('a.test.ts', false, true), file('b.test.ts', true, true), file('c.ts', false, true)])
+    expect(await a.setViewed(file('a.test.ts'), true)).toBe('dom')
+    expect(isFolded('a.test.ts')).toBe(true)
+    expect(await a.setViewed(file('a.test.ts', true), false)).toBe('dom')
+    expect(isFolded('a.test.ts')).toBe(false)
+    expect(calls).toEqual([])
+  })
+
+  it('a file not on the page fails instead of going to the server; reconcile reads the page', async () => {
+    mountFilesPage({ files: [{ path: 'a.test.ts', viewed: true }, { path: 'b.test.ts', rendered: false }], range: 'c0ffee' })
+    const calls: string[] = []
+    const a = createGitHubAdapter({ fetchImpl: async (u) => { calls.push(u); return okJson() } })
+    await expect(a.setViewed(file('b.test.ts', false, false), true)).rejects.toThrow(/not loaded/)
+    expect((await a.reconcile([digestOf('a.test.ts')])).get(digestOf('a.test.ts'))).toBe(true)
+    await expect(a.saveViewed!(file('a.test.ts'), true)).rejects.toThrow()
+    expect(calls).toEqual([])
+  })
+
+  // GitHub keeps the JSON of the view first loaded across a navigation inside the page.
+  it("from the commit to the whole diff inside the page: a new context, and the whole diff's files", async () => {
+    mountFilesPage({ files: [{ path: 'a.test.ts' }], headOid: 'h-pr', range: 'c0ffee' })
+    const served = buildFilesPageHtml({ files: [{ path: 'a.test.ts', viewed: true }, { path: 'z.ts' }], headOid: 'h-pr' })
+    const a = createGitHubAdapter({ fetchImpl: async () => new Response(served, { status: 200 }) })
+    const before = a.currentContext()!.key
+    ;(window as any).happyDOM.setURL('https://github.com/acme/web/pull/42/changes')
+    expect(a.pageKind()).toBe('pull')
+    expect(a.currentContext()!.key).not.toBe(before)
+    await a.listFiles()                                    // starts the fetch of the whole diff's route
+    await vi.waitFor(() => expect(a.currentContext()!.headOid).toBe('h-pr'))
+    expect((await a.listFiles()).files.map((f) => f.path)).toEqual(['a.test.ts', 'z.ts'])
   })
 })
 

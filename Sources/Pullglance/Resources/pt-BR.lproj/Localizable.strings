@@ -374,6 +374,12 @@
 "GitHub asked to wait" = "o GitHub pediu para esperar";
 "%lld unmarked" = "%lld desmarcados";
 "%lld unmarked · %lld not saved" = "%lld desmarcados · %lld não gravados";
+"%lld collapsed" = "%lld recolhidos";
+"%lld collapsed · %lld not on the page" = "%lld recolhidos · %lld fora da página";
+"%lld expanded" = "%lld expandidos";
+"%lld expanded · %lld not on the page" = "%lld expandidos · %lld fora da página";
+"%lld of %lld collapsed" = "%lld de %lld recolhidos";
+"GitHub marks files viewed only on the whole diff. On a commit, Skip collapses the files on the page and saves nothing." = "O GitHub só marca arquivos como vistos no diff completo. Num commit, o Pular recolhe os arquivos na página e não grava nada.";
 "Loading files…" = "Carregando arquivos…";
 "Skip · %lld" = "Pular · %lld";
 "Skipping…" = "Pulando…";

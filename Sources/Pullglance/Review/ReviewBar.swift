@@ -68,7 +68,7 @@ struct ReviewBar: View {
             .fixedSize()
         }
         if case .pullRequest(_, _, let tab) = session.page {
-            if tab != .files {
+            if tab != .files && tab != .range {
                 Button { actions.reviewFiles() } label: {
                     Label { Text("Review files", bundle: .app) } icon: { Image(systemName: "arrow.right") }.labelStyle(.titleAndIcon)
                 }
@@ -95,21 +95,37 @@ struct ReviewBar: View {
             }
         case .marked(let count, let failed, let canUndo):
             HStack(spacing: 6) {
-                Text(failed == 0 ? String(localized: "\(count) marked", bundle: .app) : String(localized: "\(count) marked · \(failed) not saved", bundle: .app))
+                Group {
+                    if session.isRangeView {
+                        Text(failed == 0 ? String(localized: "\(count) collapsed", bundle: .app) : String(localized: "\(count) collapsed · \(failed) not on the page", bundle: .app))
+                    } else {
+                        Text(failed == 0 ? String(localized: "\(count) marked", bundle: .app) : String(localized: "\(count) marked · \(failed) not saved", bundle: .app))
+                    }
+                }
                     .font(.system(size: 11)).foregroundStyle(failed == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
                 // Only the files that were not saved; see `ReviewSession.retry`.
                 if failed > 0 { Button { Task { await session.retry() } } label: { Text("Retry", bundle: .app) }.controlSize(.small) }
                 if canUndo { Button { Task { await session.undo() } } label: { Text("Undo", bundle: .app) }.controlSize(.small) }
             }
         case .undone(let count, let failed):
-            Text(failed == 0 ? String(localized: "\(count) unmarked", bundle: .app) : String(localized: "\(count) unmarked · \(failed) not saved", bundle: .app))
+            Text(session.isRangeView
+                 ? (failed == 0 ? String(localized: "\(count) expanded", bundle: .app) : String(localized: "\(count) expanded · \(failed) not on the page", bundle: .app))
+                 : (failed == 0 ? String(localized: "\(count) unmarked", bundle: .app) : String(localized: "\(count) unmarked · \(failed) not saved", bundle: .app)))
                 .font(.system(size: 11)).foregroundStyle(failed == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
         case .error(let message):
             Label { Text(verbatim: message) } icon: { Image(systemName: "exclamationmark.triangle.fill") }.font(.system(size: 11)).foregroundStyle(.orange).lineLimit(1)
         case .info(let message):
             Label { Text(verbatim: message) } icon: { Image(systemName: "text.bubble") }.font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
         case nil:
-            if let counts = session.fileCounts {
+            if session.isRangeView, let c = session.pageCounts {
+                // GitHub's viewed is the pull request's; here it is the page's fold, and the count says so.
+                HStack(spacing: 8) {
+                    ProgressView(value: c.total == 0 ? 0 : Double(c.viewed) / Double(c.total)).progressViewStyle(.linear).frame(width: 64).controlSize(.mini)
+                    Text("\(c.viewed) of \(c.total) collapsed", bundle: .app).font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
+                }
+                .help(Text("GitHub marks files viewed only on the whole diff. On a commit, Skip collapses the files on the page and saves nothing.", bundle: .app))
+                treeToggle
+            } else if let counts = session.fileCounts {
                 counter(viewed: counts.viewed, total: counts.total)
                 if case .pullRequest(_, _, .files) = session.page { treeToggle }
             } else if case .compare = session.page, let c = session.pageCounts {

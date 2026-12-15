@@ -2,7 +2,9 @@ import Foundation
 
 /// What the review window is looking at, from the URL alone. Pure, so the bar's presence rules are testable.
 enum ReviewPage: Equatable, Sendable {
-    enum Tab: Equatable, Sendable { case conversation, commits, files, checks }
+    /// `range`: the files tab on one commit or a range of them (`/changes/<sha>`). GitHub has no Viewed there,
+    /// since viewed is the file at the pull request's head; the page script folds files instead, and saves nothing.
+    enum Tab: Equatable, Sendable { case conversation, commits, files, range, checks }
     case pullRequest(repo: String, number: Int, tab: Tab)
     case compare(repo: String, range: String)
     case other
@@ -17,7 +19,7 @@ enum ReviewPage: Equatable, Sendable {
         case "pull":
             guard let number = Int(parts[3]), number > 0 else { return .other }
             let tab: Tab = switch parts.count > 4 ? parts[4] : "" {
-            case "files", "changes": .files
+            case "files", "changes": parts.count > 5 ? .range : .files
             case "commits": .commits
             case "checks": .checks
             default: .conversation

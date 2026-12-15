@@ -8,7 +8,9 @@ import Testing
     @Test func pullRequestTabs() {
         #expect(page("https://github.com/acme/web/pull/42") == .pullRequest(repo: "acme/web", number: 42, tab: .conversation))
         #expect(page("https://github.com/acme/web/pull/42/files") == .pullRequest(repo: "acme/web", number: 42, tab: .files))
-        #expect(page("https://github.com/acme/web/pull/42/files/abc123..def456") == .pullRequest(repo: "acme/web", number: 42, tab: .files))
+        #expect(page("https://github.com/acme/web/pull/42/files/abc123..def456") == .pullRequest(repo: "acme/web", number: 42, tab: .range))
+        #expect(page("https://github.com/acme/web/pull/42/changes/ad65e27") == .pullRequest(repo: "acme/web", number: 42, tab: .range))
+        #expect(page("https://github.com/acme/web/pull/42/changes/") == .pullRequest(repo: "acme/web", number: 42, tab: .files))
         #expect(page("https://github.com/acme/web/pull/42/changes") == .pullRequest(repo: "acme/web", number: 42, tab: .files))
         #expect(page("https://github.com/acme/web/pull/42/commits") == .pullRequest(repo: "acme/web", number: 42, tab: .commits))
         #expect(page("https://github.com/acme/web/pull/42/checks") == .pullRequest(repo: "acme/web", number: 42, tab: .checks))
