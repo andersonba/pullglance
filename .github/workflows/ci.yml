@@ -16,11 +16,12 @@ concurrency:
 jobs:
   swift:
     name: Swift (macOS)
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     env:
-      # Xcode 26.2 = Swift 6.2.3, same as local. Keep in sync with the Xcode you develop with.
-      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+      # Newest Xcode on the free xcode-27 runner (SDK 27.2). This machine builds with
+      # 27.3, which that image does not ship yet; 27.1 is only the image default.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
